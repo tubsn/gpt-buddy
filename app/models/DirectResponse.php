@@ -1,15 +1,37 @@
 <?php
 
 namespace app\models;
-use flundr\utility\Log;
-use flundr\utility\Session;
-use \app\models\Prompts;
+use app\models\ai\ConnectionHandler;
+use app\models\ai\OpenAI;
 
 class DirectResponse {
 
 	public $responseData;
 
 	public function __construct() {}
+
+	private function create_ai() {
+		$modelData = AIMODELS[array_key_first(AIMODELS)];
+		$connection = new ConnectionHandler(CHATGPTKEY);
+		$ai = new OpenAI($connection);
+
+		if (($modelData['provider'] ?? null) === 'azure') {
+			$connection->set_api_key(AZUREKEY);
+			$connection->set_api_path($modelData['url']);
+		}
+
+		if (($modelData['provider'] ?? null) === 'ollama') {
+			$connection->set_api_key(null);
+			$connection->useOllamaNormalization = true;
+			$ai->uses_stateful_responses = false;
+		}
+
+		$ai->model = $modelData['apiname'];
+		$ai->reasoning = $modelData['reasoning'] ?? null;
+		$ai->add_toolhandler(new AiToolingHandler());
+
+		return $ai;
+	}
 
 	public function resolve($prompt, $query = null) {
 
@@ -36,7 +58,7 @@ class DirectResponse {
 
 	public function text_prompt($prompt, $query = null) {
 
-		$ai = (new AiChat())->ai;
+		$ai = $this->create_ai();
 
 		if (empty($query)) {
 			$ai->add_message($prompt);
@@ -56,7 +78,7 @@ class DirectResponse {
 
 	public function with_prompt_ID($promptID, $query = null) {
 
-		$ai = (new AiChat())->ai;
+		$ai = $this->create_ai();
 		//$ai->tools->use('date');
 
 		$prompts = new Prompts();
