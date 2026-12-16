@@ -7,8 +7,8 @@ use flundr\utility\Session;
 class DriveMixer
 {
 
-	private $apiURL = DRIVE_API_URL;
-	private $apiKey = DRIVE_API_KEY;
+	public $apiURL = DRIVE_API_URL;
+	public $apiKey = DRIVE_API_KEY;
 
 	public function __construct() {}
 
