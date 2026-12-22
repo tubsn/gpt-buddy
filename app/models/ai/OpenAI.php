@@ -25,6 +25,7 @@ class OpenAI
 	private array $toolCalls = [];
 	private array $pendingToolOutputs = [];
 	private $functionToolCallCount = 0;
+	private $singleUseResults = [];
 	private $maxFunctionToolCalls = 12;
 	private array $toolRegistry = [];
 	private array $functionItemIdToCallId = [];
@@ -106,7 +107,7 @@ class OpenAI
 
 	public function resolve(): string {
 		$finalText = '';
-		$this->functionToolCallCount = 0;
+		$this->reset_tool_state();
 
 		while (true) {
 
@@ -134,7 +135,6 @@ class OpenAI
 			if ($this->functionToolCallCount >= $this->maxFunctionToolCalls) {
 				throw new \RuntimeException('AI provider returned function calls although tools were disabled');
 			}
-			$this->functionToolCallCount += count($this->toolCalls);
 			$this->execute_tools();
 		}
 
@@ -149,7 +149,7 @@ class OpenAI
 
 	public function stream(callable $onDelta): void {
 		$this->onDelta = Closure::fromCallable($onDelta);
-		$this->functionToolCallCount = 0;
+		$this->reset_tool_state();
 
 		try {
 			
@@ -194,7 +194,6 @@ class OpenAI
 					if ($this->functionToolCallCount >= $this->maxFunctionToolCalls) {
 						throw new \RuntimeException('AI provider returned function calls although tools were disabled');
 					}
-					$this->functionToolCallCount += count($this->toolCalls);
 					$this->execute_tools();
 					continue;
 				}
@@ -295,6 +294,7 @@ class OpenAI
 	private function tools_schema(): array {
 		$tools = [];
 		foreach ($this->toolRegistry as $toolName => $entry) {
+			if (array_key_exists($toolName, $this->singleUseResults)) {continue;}
 			$mode = $entry['mode'] ?? 'function';
 			if ($mode === 'builtin') {
 				$tools[] = $entry['schema'];
@@ -312,6 +312,12 @@ class OpenAI
 		return $tools;
 	}
 
+	private function reset_tool_state() {
+		$this->functionToolCallCount = 0;
+		$this->singleUseResults = [];
+		$this->pendingToolOutputs = [];
+	}
+
 	private function execute_tools(): void {
 		$this->pendingToolOutputs = [];
 
@@ -325,6 +331,16 @@ class OpenAI
 				continue;
 			}
 
+			// Each call ID needs a response, even for duplicates in the same batch.
+			if (array_key_exists($toolName, $this->singleUseResults)) {
+				$this->pendingToolOutputs[] = [
+					'tool_call_id' => (string) $callId,
+					'output' => $this->singleUseResults[$toolName],
+				];
+				continue;
+			}
+
+			$this->functionToolCallCount++;
 			if (!$registryEntry || !isset($registryEntry['callable'])) {
 				$errorText = json_encode(
 					[
@@ -343,6 +359,9 @@ class OpenAI
 			$result = $this->dispatch_tool($toolName, $argumentsArray);
 			$outputText = is_string($result) ? 
 			$result : json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+			if ($registryEntry['schema']['once_per_request'] ?? false) {
+				$this->singleUseResults[$toolName] = $outputText;
+			}
 
 			$this->pendingToolOutputs[] = [
 				'tool_call_id' => (string) $callId,
