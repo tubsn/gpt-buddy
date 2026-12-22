@@ -238,7 +238,7 @@ class AiToolingHandler {
 			'current_datetime',
 			[
 				'name' => 'current_datetime',
-				'description' => 'Grants access to the current date and time',
+				'description' => 'Returns the current server date and time. Call this tool at most once per user request and reuse the result for all relative date calculations, including yesterday and last week.',
 				'parameters' => [
 					'type' => 'object',
 					'properties' => new \stdClass(), // If Empty Needs to be an empty Object!
