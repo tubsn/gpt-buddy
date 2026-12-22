@@ -47,6 +47,7 @@ $routes->post('/tts/generate', 'TextToSpeech@generate');
 
 // Imports
 $routes->get('/import/ticker/{id}', 'Import@ticker');
+$routes->post('/import/text', 'Import@text');
 $routes->post('/import/article', 'Import@article');
 $routes->get('/import/pdf', 'Import@pdf');
 $routes->get('/import/splitter', 'Import@splitter');

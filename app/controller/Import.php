@@ -27,6 +27,17 @@ class Import extends Controller {
 		$this->view->json($data);
 	}
 
+	public function text() {
+		$text = $_POST['text'] ?? null;
+		if (!is_string($text) || trim($text) === '') {
+			throw new \Exception('Text fehlt oder ist zu groß', 400);
+		}
+
+		header('Cache-Control: no-store');
+		header("Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; frame-ancestors 'none'");
+		include tpl('layout/import-text');
+	}
+
 	public function ticker($id) {
 		$ticker = $this->LiveTickerAdapter->get_by_id($id);
 		$this->view->json($ticker);
